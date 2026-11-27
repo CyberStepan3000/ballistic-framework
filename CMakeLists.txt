@@ -4,6 +4,7 @@ project(BallisticFramework VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(ballistic_numerics STATIC
+  src/numerics/root_finding/bracketing_solver.cc
   src/numerics/root_finding/root_options.cc
 )
 target_include_directories(ballistic_numerics PUBLIC include)
@@ -21,6 +22,10 @@ if(BUILD_TESTING)
   add_executable(root_options_test tests/numerics/root_options_test.cc)
   target_link_libraries(root_options_test PRIVATE ballistic_numerics)
   add_test(NAME numerics.root_options COMMAND root_options_test)
+
+  add_executable(bracketing_solver_test tests/numerics/bracketing_solver_test.cc)
+  target_link_libraries(bracketing_solver_test PRIVATE ballistic_numerics)
+  add_test(NAME numerics.bracketing_solver COMMAND bracketing_solver_test)
 
   add_test(NAME cli.version COMMAND ballistic_cli)
   string(REPLACE "." "[.]" version_pattern "${ballistic_version}")
