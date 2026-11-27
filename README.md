@@ -1,0 +1,50 @@
+# Ballistic Framework
+
+Учебная библиотека на C++20 для численных методов и гражданской орбитальной
+механики. На этапе 0.1-A библиотека проверяет параметры поиска корня,
+а консольное приложение выводит версию проекта.
+
+## Сборка и запуск
+
+Команды проверены из корня проекта в PowerShell на Windows с GCC 15.2.0
+(MSYS2 MinGW-w64), CMake и CTest 4.1.1, Ninja 1.13.1.
+
+```powershell
+cmake -S . -B build-debug -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-debug
+ctest --test-dir build-debug --output-on-failure
+.\build-debug\ballistic_cli.exe
+
+cmake -S . -B build-release -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
+.\build-release\ballistic_cli.exe
+```
+
+В обеих конфигурациях CLI выводит `Ballistic Framework 0.1.0-dev`.
+CTest запускает `numerics.root_options` для проверки контракта библиотеки
+и `cli.version` для проверки вывода приложения.
+
+## Файлы этапа 0.1-A
+
+```text
+.
+├── .clang-format                                      формат Google, 80 столбцов
+├── .gitignore                                         исключения для каталогов сборки
+├── CMakeLists.txt                                     цели, версия и регистрация тестов
+├── README.md                                          сборка и запуск
+├── apps/cli/main.cc                                   точка входа CLI
+├── include/ballistic/numerics/root_finding/root_options.h  публичный контракт
+├── src/numerics/root_finding/root_options.cc           проверка параметров
+└── tests/numerics/root_options_test.cc                 тест контракта
+```
+
+Параметры собраны в структуре `RootOptions`. Функция `IsValidRootOptions`
+принимает конечные, строго положительные допуски по аргументу и невязке
+и положительный лимит итераций. Запись истории по умолчанию выключена.
+CLI и тест линкуются с одной статической библиотекой `ballistic_numerics`.
+
+Границы модулей описаны в [архитектуре](ARCHITECTURE.md), соглашения о
+допусках — в [математической спецификации](MATHEMATICS.md).
+Порядок работы и критерии готовности заданы в [AGENTS.md](AGENTS.md)
+и [плане разработки](ROADMAP.md).
