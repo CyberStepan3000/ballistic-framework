@@ -30,7 +30,47 @@ For each task, inspect relevant existing code and these specifications as needed
 2. Implement only the requested milestone in small coherent changes. Avoid unrelated refactors and empty placeholders for future modules.
 3. Build with the available compiler and run CTest. Test Debug and Release when practical. If tools are unavailable, report exactly what could not be run; never claim unexecuted tests passed.
 4. Update API comments, Russian mathematical pages, and roadmap status only for completed work. Preserve traceability to algorithm sources.
-5. Summarize changed files, mathematical assumptions, commands executed, test results, remaining issues and any deviations. Do not create commits, push, change remote configuration or install dependencies unless the owner asks.
+5. Summarize changed files, mathematical assumptions, commands executed, test results, remaining issues and any deviations. Follow the Git workflow below. Changes to remote configuration and dependency installation require owner approval.
+
+## Git Workflow
+
+The project follows a simplified Git Flow branching strategy.
+
+- `main`: stable, tested releases only.
+- `develop`: integration branch for ongoing development.
+- `feature/*`: new functionality.
+- `fix/*`: bug fixes.
+- `refactor/*`: internal architecture improvements.
+- `docs/*`: documentation changes.
+- `ci/*`: build and CI/CD configuration.
+
+### Agent restrictions
+
+- Always check the current Git branch before modifying files.
+- Do not modify files directly on `main` or `develop` without explicit permission.
+- Implement each task in its designated working branch.
+- Do not create, delete, or switch branches without user approval.
+- Do not commit, push, merge, rebase, or force-push without explicit user approval.
+- Do not discard existing user changes.
+- Run relevant tests before proposing a commit.
+- Report modified files, test results, and unresolved issues after completing a task.
+
+The owner explicitly authorizes local commits after each completed task.
+Commit the tested changes on the approved working branch. The owner handles all pushes.
+
+### Commit conventions
+
+Use Conventional Commits:
+
+- `feat(numerics): implement bisection method`
+- `fix(astrodynamics): correct anomaly conversion`
+- `test(numerics): add convergence tests`
+- `docs: describe Newton method`
+- `refactor(core): simplify solver interface`
+- `build: configure CMake targets`
+- `ci: configure GitHub Actions`
+
+Keep commits focused on a single logical change.
 
 ## Typical build commands
 
