@@ -1,3 +1,4 @@
 {
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build-debug/compile_commands.json",
     "C_Cpp.clang_format_path": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\Llvm\\x64\\bin\\clang-format.exe"
 }

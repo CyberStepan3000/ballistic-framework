@@ -10,7 +10,7 @@
 (MSYS2 MinGW-w64), CMake и CTest 4.1.1, Ninja 1.13.1.
 
 ```powershell
-cmake -S . -B build-debug -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build-debug -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build-debug
 ctest --test-dir build-debug --output-on-failure
 .\build-debug\ballistic_cli.exe
@@ -22,6 +22,9 @@ ctest --test-dir build-release --output-on-failure
 ```
 
 В обеих конфигурациях CLI выводит `Ballistic Framework 0.1.0-dev`.
+При конфигурации Debug CMake создаёт `build-debug/compile_commands.json`.
+Расширение C/C++ в VS Code берёт из него стандарт языка, пути заголовков
+и определения макросов для каждого исходного файла.
 CTest запускает `numerics.root_options` для проверки контракта библиотеки
 и `cli.version` для проверки вывода приложения.
 
