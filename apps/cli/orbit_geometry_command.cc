@@ -1,9 +1,7 @@
 #include "orbit_geometry_command.h"
 
 #include <algorithm>
-#include <iomanip>
 #include <iostream>
-#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -48,42 +46,42 @@ std::string_view StatusName(OrbitBuildStatus status) {
   return "unknown";
 }
 
-void PrintOrbit(const astrodynamics::Orbit& orbit) {
+CommandResult DescribeOrbit(const astrodynamics::Orbit& orbit) {
   const auto& geometry = orbit.geometry();
-  std::cout << std::setprecision(std::numeric_limits<double>::max_digits10)
-            << "status=success\n"
-            << "body=" << orbit.body().name() << '\n'
-            << "mu_m3_s2=" << orbit.body().mu_m3_s2() << '\n'
-            << "a_m=" << geometry.semi_major_axis_m() << '\n'
-            << "e=" << geometry.eccentricity() << '\n'
-            << "p_m=" << geometry.semi_latus_rectum_m() << '\n'
-            << "b_m=" << geometry.semi_minor_axis_m() << '\n'
-            << "rp_m=" << geometry.periapsis_m() << '\n'
-            << "ra_m=" << geometry.apoapsis_m() << '\n'
-            << "period_s=" << orbit.period_s() << '\n'
-            << "mean_motion_rad_s=" << orbit.mean_motion_rad_s() << '\n'
-            << "specific_angular_momentum_m2_s="
-            << orbit.specific_angular_momentum_m2_s() << '\n'
-            << "specific_energy_m2_s2=" << orbit.specific_energy_m2_s2()
-            << '\n';
+  CommandResult report;
+  report.fields = {
+      {"status", "success"},
+      {"body", orbit.body().name()},
+      {"mu_m3_s2", Number(orbit.body().mu_m3_s2())},
+      {"a_m", Number(geometry.semi_major_axis_m())},
+      {"e", Number(geometry.eccentricity())},
+      {"p_m", Number(geometry.semi_latus_rectum_m())},
+      {"b_m", Number(geometry.semi_minor_axis_m())},
+      {"rp_m", Number(geometry.periapsis_m())},
+      {"ra_m", Number(geometry.apoapsis_m())},
+      {"period_s", Number(orbit.period_s())},
+      {"mean_motion_rad_s", Number(orbit.mean_motion_rad_s())},
+      {"specific_angular_momentum_m2_s",
+       Number(orbit.specific_angular_momentum_m2_s())},
+      {"specific_energy_m2_s2", Number(orbit.specific_energy_m2_s2())}};
   if (const auto radius = orbit.body().reference_radius_m()) {
-    std::cout << "reference_radius_m=" << *radius << '\n'
-              << "periapsis_altitude_m=" << orbit.periapsis_altitude_m().value()
-              << '\n'
-              << "apoapsis_altitude_m=" << orbit.apoapsis_altitude_m().value()
-              << '\n';
-    if (orbit.periapsis_at_or_below_reference_radius().value()) {
+    report.fields.emplace_back("reference_radius_m", Number(*radius));
+    report.fields.emplace_back("periapsis_altitude_m",
+                               Number(*orbit.periapsis_altitude_m()));
+    report.fields.emplace_back("apoapsis_altitude_m",
+                               Number(*orbit.apoapsis_altitude_m()));
+    if (*orbit.periapsis_at_or_below_reference_radius())
       std::cerr << "Warning: periapsis is at or below the reference sphere.\n";
-    }
   }
+  return report;
 }
 
 }  // namespace
 
-int RunOrbitGeometry(int argc, char* argv[]) {
-  if (argc == 3 && std::string_view(argv[2]) == "--help") {
+CommandResult RunOrbitGeometry(const Arguments& args) {
+  if (args == Arguments{"--help"}) {
     std::cout << kHelp;
-    return 0;
+    return {};
   }
 
   astrodynamics::OrbitInput input;
@@ -101,8 +99,8 @@ int RunOrbitGeometry(int argc, char* argv[]) {
                             {"--period-s", &input.period_s},
                             {"--mu-m3-s2", &mu},
                             {"--radius-m", &radius}};
-  for (int i = 2; i < argc; ++i) {
-    const std::string_view arg(argv[i]);
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string_view arg(args[i]);
     const auto option = std::ranges::find(options, arg, &Option::name);
     if (option == std::ranges::end(options)) {
       throw std::invalid_argument("Unknown option: " + std::string(arg));
@@ -110,10 +108,10 @@ int RunOrbitGeometry(int argc, char* argv[]) {
     if (option->value->has_value()) {
       throw std::invalid_argument("Duplicate option: " + std::string(arg));
     }
-    if (i + 1 == argc) {
+    if (i + 1 == args.size()) {
       throw std::invalid_argument("Expected a value after " + std::string(arg));
     }
-    *option->value = ParseNumber<double>(arg, argv[++i]);
+    *option->value = ParseNumber<double>(arg, args[++i]);
   }
   if (!mu && !radius) radius = kEarthRadiusM;
   const auto body = astrodynamics::CelestialBody::Create(
@@ -126,10 +124,10 @@ int RunOrbitGeometry(int argc, char* argv[]) {
   if (!result.orbit) {
     std::cerr << "status=" << StatusName(result.status) << ' '
               << result.diagnostic << '\n';
-    return result.status == OrbitBuildStatus::kNumericalError ? 1 : 2;
+    return {.exit_code =
+                result.status == OrbitBuildStatus::kNumericalError ? 1 : 2};
   }
-  PrintOrbit(*result.orbit);
-  return 0;
+  return DescribeOrbit(*result.orbit);
 }
 
 }  // namespace ballistic::cli

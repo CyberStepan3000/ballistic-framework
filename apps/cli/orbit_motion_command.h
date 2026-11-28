@@ -1,9 +1,11 @@
 #ifndef BALLISTIC_APPS_CLI_ORBIT_MOTION_COMMAND_H_
 #define BALLISTIC_APPS_CLI_ORBIT_MOTION_COMMAND_H_
 
+#include "command.h"
+
 namespace ballistic::cli {
 
-int RunOrbitMotion(int argc, char* argv[]);
+CommandResult RunOrbitMotion(const Arguments& args);
 
 }  // namespace ballistic::cli
 

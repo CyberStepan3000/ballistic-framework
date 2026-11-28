@@ -2,9 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
-#include <iomanip>
 #include <iostream>
-#include <limits>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -38,10 +36,10 @@ constexpr std::string_view kHelp =
 
 }  // namespace
 
-int RunOrbitMotion(int argc, char* argv[]) {
-  if (argc == 3 && std::string_view(argv[2]) == "--help") {
+CommandResult RunOrbitMotion(const Arguments& args) {
+  if (args == Arguments{"--help"}) {
     std::cout << kHelp;
-    return 0;
+    return {};
   }
 
   std::optional<double> a, e, elapsed;
@@ -50,15 +48,15 @@ int RunOrbitMotion(int argc, char* argv[]) {
   auto method = astro::kepler::KeplerMethod::kNewton;
   rf::RootOptions options;
   std::set<std::string_view> seen;
-  for (int i = 2; i < argc; ++i) {
-    const std::string_view arg(argv[i]);
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string_view arg(args[i]);
     if (!seen.insert(arg).second) {
       throw std::invalid_argument("Duplicate option: " + std::string(arg));
     }
-    if (i + 1 >= argc) {
+    if (i + 1 >= args.size()) {
       throw std::invalid_argument("Expected a value after " + std::string(arg));
     }
-    const std::string_view value(argv[++i]);
+    const std::string_view value(args[++i]);
     if (arg == "--a-m") {
       a = ParseNumber<double>(arg, value);
     } else if (arg == "--e") {
@@ -98,7 +96,7 @@ int RunOrbitMotion(int argc, char* argv[]) {
   if (!orbit) {
     std::cerr
         << "status=numerical_error The orbit exceeds the numeric range.\n";
-    return 1;
+    return {.exit_code = 1};
   }
   const auto result = astro::OrbitMotion::AtTime(
       *orbit, *elapsed, reference_mean, method, options);
@@ -113,17 +111,15 @@ int RunOrbitMotion(int argc, char* argv[]) {
     } else {
       std::cerr << "status=numerical_error Motion exceeds the numeric range.\n";
     }
-    return 1;
+    return {.exit_code = 1};
   }
 
   const auto& sample = *result.sample;
-  std::cout << std::setprecision(std::numeric_limits<double>::max_digits10)
-            << "status=success\n"
-            << "r_m=" << sample.radius_m << '\n'
-            << "Vr_m_s=" << sample.radial_velocity_m_s << '\n'
-            << "Vn_m_s=" << sample.transverse_velocity_m_s << '\n'
-            << "V_m_s=" << sample.speed_m_s << '\n';
-  return 0;
+  return {.fields = {{"status", "success"},
+                     {"r_m", Number(sample.radius_m)},
+                     {"Vr_m_s", Number(sample.radial_velocity_m_s)},
+                     {"Vn_m_s", Number(sample.transverse_velocity_m_s)},
+                     {"V_m_s", Number(sample.speed_m_s)}}};
 }
 
 }  // namespace ballistic::cli

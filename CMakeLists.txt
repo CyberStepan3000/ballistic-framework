@@ -24,8 +24,12 @@ target_include_directories(ballistic_astrodynamics PUBLIC include)
 target_link_libraries(ballistic_astrodynamics PUBLIC ballistic_numerics)
 
 add_executable(ballistic_cli
+  apps/cli/anomaly_command.cc
+  apps/cli/kepler_command.cc
   apps/cli/kepler_options.cc
   apps/cli/main.cc
+  apps/cli/menu.cc
+  apps/cli/report.cc
   apps/cli/orbit_geometry_command.cc
   apps/cli/orbit_motion_command.cc
 )
@@ -73,7 +77,13 @@ if(BUILD_TESTING)
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/kepler.cmake"
   )
 
-  add_test(NAME cli.version COMMAND ballistic_cli)
+  foreach(scenario menu export anomaly)
+    add_test(NAME cli.${scenario} COMMAND "${CMAKE_COMMAND}"
+      "-DCLI=$<TARGET_FILE:ballistic_cli>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/${scenario}.cmake"
+    )
+  endforeach()
+  add_test(NAME cli.version COMMAND ballistic_cli --version)
   string(REPLACE "." "[.]" version_pattern "${PROJECT_VERSION}")
   set_tests_properties(cli.version PROPERTIES
     PASS_REGULAR_EXPRESSION "Ballistic Framework ${version_pattern}"

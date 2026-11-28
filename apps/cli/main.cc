@@ -1,148 +1,86 @@
 #include <exception>
-#include <iomanip>
 #include <iostream>
-#include <limits>
 #include <optional>
-#include <set>
 #include <stdexcept>
-#include <string>
-#include <string_view>
 
-#include "ballistic/astrodynamics/kepler/kepler_solver.h"
-#include "kepler_options.h"
+#include "command.h"
+#include "menu.h"
 #include "orbit_geometry_command.h"
 #include "orbit_motion_command.h"
-#include "parse_number.h"
+#include "report.h"
 
-namespace {
-namespace kepler = ballistic::astrodynamics::kepler;
-namespace rf = ballistic::numerics::root_finding;
-using ballistic::cli::ParseNumber;
-using kepler::KeplerMethod;
-
-constexpr std::string_view kHelp =
-    "Usage: ballistic_cli kepler --e VALUE --M-rad VALUE --method NAME\n"
-    "       [--x-tol RAD] [--f-tol RAD] [--max-iterations N] [--history]\n"
-    "Solve M = E - e*sin(E) for E in radians.\n"
-    "  --e             Eccentricity, 0 <= e < 1\n"
-    "  --M-rad         Mean anomaly in radians, 0 <= M <= 2*pi\n"
-    "  --method        bisection | golden-section | fixed-point | newton\n"
-    "  --x-tol         Step or bracket half-width tolerance (default 1e-10 "
-    "rad)\n"
-    "  --f-tol         Residual tolerance (default 1e-10 rad)\n"
-    "  --max-iterations  Positive update limit (default 1000)\n"
-    "  --history       Print one row per recorded iteration\n"
-    "Example: ballistic_cli kepler --e 0.75 --M-rad 0.8928 --method newton\n";
-
-void PrintHistory(const rf::RootResult& result) {
-  std::cout << "iteration E_rad abs_residual_rad step_rad left_rad right_rad\n";
-  for (const auto& sample : result.history) {
-    std::cout << sample.iteration << ' ' << sample.x << ' '
-              << sample.absolute_residual;
-    if (sample.step)
-      std::cout << ' ' << *sample.step;
-    else
-      std::cout << " -";
-    if (sample.bracket)
-      std::cout << ' ' << sample.bracket->left << ' ' << sample.bracket->right;
-    else
-      std::cout << " - -";
-    std::cout << '\n';
-  }
+namespace ballistic::cli {
+CommandResult Calculate(std::string_view command, const Arguments& args) {
+  if (command == "kepler") return RunKepler(args);
+  if (command == "orbit-geometry") return RunOrbitGeometry(args);
+  if (command == "orbit-motion") return RunOrbitMotion(args);
+  if (command == "anomaly") return RunAnomaly(args);
+  throw std::invalid_argument(
+      "Expected kepler, orbit-geometry, anomaly or orbit-motion.");
 }
 
+namespace {
 int Run(int argc, char* argv[]) {
-  const std::string_view command = argc > 1 ? argv[1] : "";
-  if (argc == 1 || (argc == 2 && command == "--version")) {
+  if (argc == 1) return RunMenu();
+  std::string_view command = argv[1];
+  if (argc == 2 && command == "--version") {
     std::cout << "Ballistic Framework " << BALLISTIC_VERSION << '\n';
     return 0;
   }
-  if (command == "orbit-geometry") {
-    return ballistic::cli::RunOrbitGeometry(argc, argv);
-  }
-  if (command == "orbit-motion") {
-    return ballistic::cli::RunOrbitMotion(argc, argv);
-  }
-  if ((argc == 2 && command == "--help") ||
-      (argc == 3 && command == "kepler" &&
-       std::string_view(argv[2]) == "--help")) {
-    std::cout << kHelp;
-    if (command == "--help") {
-      std::cout
-          << "For orbit geometry run ballistic_cli orbit-geometry --help.\n"
-          << "For in-plane motion run ballistic_cli orbit-motion --help.\n";
-    }
+  if (argc == 2 && command == "--help") {
+    std::cout << "Ballistic Framework " << BALLISTIC_VERSION
+              << "\n"
+                 "Run without arguments for the interactive menu.\n"
+                 "Commands: kepler (solve for eccentric anomaly from mean "
+                 "anomaly), orbit-geometry, anomaly, orbit-motion.\n"
+                 "Run COMMAND --help for inputs. All calculations accept "
+                 "[--format txt|csv|tsv|dat] [--output PATH].\n"
+                 "With kepler --history, explicit export selects the separate "
+                 "iteration table.\n";
     return 0;
   }
-  if (command != "kepler")
-    throw std::invalid_argument(
-        "Expected kepler, orbit-geometry or orbit-motion.");
 
-  std::optional<double> e, m;
-  std::optional<KeplerMethod> method;
-  std::string_view method_name;
-  rf::RootOptions options;
-  std::set<std::string_view> seen;
+  Arguments args;
+  std::optional<Format> format;
+  std::optional<std::string> path;
   for (int i = 2; i < argc; ++i) {
-    const std::string_view arg(argv[i]);
-    if (!seen.insert(arg).second)
-      throw std::invalid_argument("Duplicate option: " + std::string(arg));
-    if (arg == "--history") {
-      options.record_history = true;
-      continue;
+    const std::string_view flag = argv[i];
+    if (flag == "--format" || flag == "--output") {
+      if (++i == argc)
+        throw std::invalid_argument("Missing value after " + std::string(flag));
+      if (flag == "--format") {
+        if (format) throw std::invalid_argument("Duplicate --format.");
+        format = ParseFormat(argv[i]);
+      } else {
+        if (path || !*argv[i])
+          throw std::invalid_argument("Specify one nonempty --output path.");
+        path = argv[i];
+      }
+    } else {
+      args.emplace_back(flag);
+      if (flag != "--history" && flag != "--help" && i + 1 < argc)
+        args.emplace_back(argv[++i]);
     }
-    if (i + 1 >= argc)
-      throw std::invalid_argument("Expected a value after " + std::string(arg));
-    const std::string_view value(argv[++i]);
-    if (arg == "--e")
-      e = ParseNumber<double>(arg, value);
-    else if (arg == "--M-rad")
-      m = ParseNumber<double>(arg, value);
-    else if (arg == "--method") {
-      method_name = value;
-      method = ballistic::cli::ParseKeplerMethod(value);
-    } else if (arg == "--x-tol")
-      options.x_tolerance = ParseNumber<double>(arg, value);
-    else if (arg == "--f-tol")
-      options.f_tolerance = ParseNumber<double>(arg, value);
-    else if (arg == "--max-iterations")
-      options.max_iterations = ParseNumber<std::size_t>(arg, value);
-    else
-      throw std::invalid_argument("Unknown option: " + std::string(arg));
   }
-  if (!e || !m || !method)
-    throw std::invalid_argument("Specify --e, --M-rad and --method.");
-  if (!rf::IsValidRootOptions(options))
-    throw std::invalid_argument(
-        "Tolerances must be finite and positive; max-iterations must be "
-        "positive.");
-  const auto result = kepler::KeplerSolver::Solve(*e, *m, *method, options);
-  if (result.status == rf::SolverStatus::kInvalidInput)
-    throw std::invalid_argument(
-        "Expected finite eccentricity in [0, 1) and mean anomaly in [0, 2*pi] "
-        "rad.");
-  const auto& stats = result.statistics;
-  std::cout << std::setprecision(std::numeric_limits<double>::max_digits10)
-            << "method=" << method_name
-            << " status=" << ballistic::cli::KeplerStatusName(result.status)
-            << '\n';
-  if (result.root) std::cout << "E_rad=" << *result.root << '\n';
-  if (result.absolute_residual)
-    std::cout << "abs_residual_rad=" << *result.absolute_residual << '\n';
-  std::cout << "iterations=" << stats.iterations
-            << " f_evaluations=" << stats.function_evaluations
-            << " df_evaluations=" << stats.first_derivative_evaluations
-            << " d2f_evaluations=" << stats.second_derivative_evaluations
-            << " phi_evaluations=" << stats.iteration_function_evaluations
-            << '\n';
-  if (options.record_history) PrintHistory(result);
-  return result.status == rf::SolverStatus::kConverged ? 0 : 1;
+  const CommandResult result = Calculate(command, args);
+  if (result.fields.empty()) return result.exit_code;
+  const auto selected = format.value_or(Format::kTxt);
+  const bool history_only = result.history && (path || format);
+  if (path)
+    SaveReport(*path, result, selected, history_only, true);
+  else {
+    WriteReport(std::cout, result, selected, history_only);
+    if (result.history && !history_only)
+      WriteReport(std::cout, result, selected, true);
+  }
+  return result.exit_code;
 }
 }  // namespace
+}  // namespace ballistic::cli
 
 int main(int argc, char* argv[]) {
   try {
-    return Run(argc, argv);
+    return ballistic::cli::Run(argc, argv);
   } catch (const std::exception& error) {
     std::cerr << error.what() << "\nRun ballistic_cli --help for usage.\n";
     return 2;
