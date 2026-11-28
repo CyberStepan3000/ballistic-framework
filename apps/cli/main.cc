@@ -1,4 +1,3 @@
-#include <charconv>
 #include <exception>
 #include <iomanip>
 #include <iostream>
@@ -10,10 +9,13 @@
 #include <string_view>
 
 #include "ballistic/astrodynamics/kepler/kepler_solver.h"
+#include "orbit_geometry_command.h"
+#include "parse_number.h"
 
 namespace {
 namespace kepler = ballistic::astrodynamics::kepler;
 namespace rf = ballistic::numerics::root_finding;
+using ballistic::cli::ParseNumber;
 using kepler::KeplerMethod;
 
 constexpr std::string_view kHelp =
@@ -36,17 +38,6 @@ KeplerMethod ParseMethod(std::string_view name) {
   if (name == "fixed-point") return KeplerMethod::kFixedPoint;
   if (name == "newton") return KeplerMethod::kNewton;
   throw std::invalid_argument("Unknown method: " + std::string(name));
-}
-
-template <typename T>
-T ParseNumber(std::string_view arg, std::string_view value) {
-  T number{};
-  const char* end = value.data() + value.size();
-  const auto parsed = std::from_chars(value.data(), end, number);
-  if (parsed.ec != std::errc{} || parsed.ptr != end) {
-    throw std::invalid_argument("Invalid number for " + std::string(arg));
-  }
-  return number;
 }
 
 std::string_view StatusName(rf::SolverStatus status) {
@@ -92,14 +83,21 @@ int Run(int argc, char* argv[]) {
     std::cout << "Ballistic Framework " << BALLISTIC_VERSION << '\n';
     return 0;
   }
+  if (command == "orbit-geometry") {
+    return ballistic::cli::RunOrbitGeometry(argc, argv);
+  }
   if ((argc == 2 && command == "--help") ||
       (argc == 3 && command == "kepler" &&
        std::string_view(argv[2]) == "--help")) {
     std::cout << kHelp;
+    if (command == "--help") {
+      std::cout
+          << "For orbit geometry run ballistic_cli orbit-geometry --help.\n";
+    }
     return 0;
   }
   if (command != "kepler")
-    throw std::invalid_argument("Expected the kepler command.");
+    throw std::invalid_argument("Expected kepler or orbit-geometry.");
 
   std::optional<double> e, m;
   std::optional<KeplerMethod> method;
