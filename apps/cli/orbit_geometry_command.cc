@@ -10,16 +10,13 @@
 #include <string_view>
 
 #include "ballistic/astrodynamics/elements/orbit_builder.h"
+#include "earth_defaults.h"
 #include "parse_number.h"
 
 namespace ballistic::cli {
 namespace {
 
 using astrodynamics::OrbitBuildStatus;
-
-// Defining GM and equatorial radius from WGS 84 (NGA).
-constexpr double kEarthMuM3S2 = 3.986004418e14;
-constexpr double kEarthRadiusM = 6'378'137;
 
 constexpr std::string_view kHelp =
     "Usage: ballistic_cli orbit-geometry [orbital parameters] [body options]\n"

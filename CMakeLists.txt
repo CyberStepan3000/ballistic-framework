@@ -18,11 +18,17 @@ add_library(ballistic_astrodynamics STATIC
   src/astrodynamics/elements/orbit_geometry.cc
   src/astrodynamics/kepler/kepler_equation.cc
   src/astrodynamics/kepler/kepler_solver.cc
+  src/astrodynamics/motion/orbit_motion.cc
 )
 target_include_directories(ballistic_astrodynamics PUBLIC include)
 target_link_libraries(ballistic_astrodynamics PUBLIC ballistic_numerics)
 
-add_executable(ballistic_cli apps/cli/main.cc apps/cli/orbit_geometry_command.cc)
+add_executable(ballistic_cli
+  apps/cli/kepler_options.cc
+  apps/cli/main.cc
+  apps/cli/orbit_geometry_command.cc
+  apps/cli/orbit_motion_command.cc
+)
 target_link_libraries(ballistic_cli PRIVATE ballistic_astrodynamics)
 target_compile_definitions(ballistic_cli PRIVATE
   BALLISTIC_VERSION="${PROJECT_VERSION}"
@@ -51,6 +57,13 @@ if(BUILD_TESTING)
   add_executable(anomaly_converter_test tests/astrodynamics/anomaly_converter_test.cc)
   target_link_libraries(anomaly_converter_test PRIVATE ballistic_astrodynamics)
   add_test(NAME astrodynamics.anomaly_converter COMMAND anomaly_converter_test)
+  add_executable(orbit_motion_test tests/astrodynamics/orbit_motion_test.cc)
+  target_link_libraries(orbit_motion_test PRIVATE ballistic_astrodynamics)
+  add_test(NAME astrodynamics.orbit_motion COMMAND orbit_motion_test)
+  add_test(NAME cli.orbit_motion COMMAND "${CMAKE_COMMAND}"
+    "-DCLI=$<TARGET_FILE:ballistic_cli>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/orbit_motion.cmake"
+  )
   add_test(NAME cli.orbit_geometry COMMAND "${CMAKE_COMMAND}"
     "-DCLI=$<TARGET_FILE:ballistic_cli>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/orbit_geometry.cmake"

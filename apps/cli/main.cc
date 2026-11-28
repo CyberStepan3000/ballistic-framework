@@ -9,7 +9,9 @@
 #include <string_view>
 
 #include "ballistic/astrodynamics/kepler/kepler_solver.h"
+#include "kepler_options.h"
 #include "orbit_geometry_command.h"
+#include "orbit_motion_command.h"
 #include "parse_number.h"
 
 namespace {
@@ -31,34 +33,6 @@ constexpr std::string_view kHelp =
     "  --max-iterations  Positive update limit (default 1000)\n"
     "  --history       Print one row per recorded iteration\n"
     "Example: ballistic_cli kepler --e 0.75 --M-rad 0.8928 --method newton\n";
-
-KeplerMethod ParseMethod(std::string_view name) {
-  if (name == "bisection") return KeplerMethod::kBisection;
-  if (name == "golden-section") return KeplerMethod::kGoldenSection;
-  if (name == "fixed-point") return KeplerMethod::kFixedPoint;
-  if (name == "newton") return KeplerMethod::kNewton;
-  throw std::invalid_argument("Unknown method: " + std::string(name));
-}
-
-std::string_view StatusName(rf::SolverStatus status) {
-  switch (status) {
-    case rf::SolverStatus::kConverged:
-      return "converged";
-    case rf::SolverStatus::kMaxIterations:
-      return "max_iterations";
-    case rf::SolverStatus::kInvalidInput:
-      return "invalid_input";
-    case rf::SolverStatus::kInvalidBracket:
-      return "invalid_bracket";
-    case rf::SolverStatus::kZeroDerivative:
-      return "zero_derivative";
-    case rf::SolverStatus::kNumericalError:
-      return "numerical_error";
-    case rf::SolverStatus::kStagnation:
-      return "stagnation";
-  }
-  return "unknown";
-}
 
 void PrintHistory(const rf::RootResult& result) {
   std::cout << "iteration E_rad abs_residual_rad step_rad left_rad right_rad\n";
@@ -86,18 +60,23 @@ int Run(int argc, char* argv[]) {
   if (command == "orbit-geometry") {
     return ballistic::cli::RunOrbitGeometry(argc, argv);
   }
+  if (command == "orbit-motion") {
+    return ballistic::cli::RunOrbitMotion(argc, argv);
+  }
   if ((argc == 2 && command == "--help") ||
       (argc == 3 && command == "kepler" &&
        std::string_view(argv[2]) == "--help")) {
     std::cout << kHelp;
     if (command == "--help") {
       std::cout
-          << "For orbit geometry run ballistic_cli orbit-geometry --help.\n";
+          << "For orbit geometry run ballistic_cli orbit-geometry --help.\n"
+          << "For in-plane motion run ballistic_cli orbit-motion --help.\n";
     }
     return 0;
   }
   if (command != "kepler")
-    throw std::invalid_argument("Expected kepler or orbit-geometry.");
+    throw std::invalid_argument(
+        "Expected kepler, orbit-geometry or orbit-motion.");
 
   std::optional<double> e, m;
   std::optional<KeplerMethod> method;
@@ -121,7 +100,7 @@ int Run(int argc, char* argv[]) {
       m = ParseNumber<double>(arg, value);
     else if (arg == "--method") {
       method_name = value;
-      method = ParseMethod(value);
+      method = ballistic::cli::ParseKeplerMethod(value);
     } else if (arg == "--x-tol")
       options.x_tolerance = ParseNumber<double>(arg, value);
     else if (arg == "--f-tol")
@@ -145,7 +124,8 @@ int Run(int argc, char* argv[]) {
   const auto& stats = result.statistics;
   std::cout << std::setprecision(std::numeric_limits<double>::max_digits10)
             << "method=" << method_name
-            << " status=" << StatusName(result.status) << '\n';
+            << " status=" << ballistic::cli::KeplerStatusName(result.status)
+            << '\n';
   if (result.root) std::cout << "E_rad=" << *result.root << '\n';
   if (result.absolute_residual)
     std::cout << "abs_residual_rad=" << *result.absolute_residual << '\n';
