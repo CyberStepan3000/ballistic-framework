@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <iostream>
 #include <numbers>
 #include <optional>
 #include <stdexcept>
 
 #include "command.h"
+#include "earth_defaults.h"
 #include "parse_number.h"
 #include "report.h"
 
@@ -46,6 +48,8 @@ bool AskNumber(Arguments& args, std::string flag, std::string_view label,
                bool optional = false) {
   while (auto input = Prompt(label)) {
     if (optional && input->empty()) return true;
+    // Each prompt accepts one number, so a comma can be a decimal separator.
+    std::ranges::replace(*input, ',', '.');
     try {
       const double value = ParseNumber<double>(flag, *input) * factor;
       if (std::isfinite(value) && (range != Range::kPositive || value > 0) &&
@@ -67,16 +71,22 @@ bool Eccentricity(Arguments& args) {
   return AskNumber(args, "--e", "Eccentricity [0, 1)", Range::kEccentricity);
 }
 
-std::optional<double> AngleUnit() {
+struct InputUnit {
+  std::string_view symbol;
+  double to_si;
+};
+
+std::optional<InputUnit> AngleUnit() {
   const auto unit = Choose("Angle unit rad/deg [rad]", {"rad", "deg"}, "rad");
   if (!unit) return std::nullopt;
-  return *unit == "deg" ? std::numbers::pi / 180 : 1.0;
+  return *unit == "deg" ? InputUnit{"deg", std::numbers::pi / 180}
+                        : InputUnit{"rad", 1};
 }
 
-std::optional<double> LengthUnit() {
-  const auto unit = Choose("Length unit m/km [m]", {"m", "km"}, "m");
+std::optional<InputUnit> LengthUnit() {
+  const auto unit = Choose("Enter lengths in m or km [m]", {"m", "km"}, "m");
   if (!unit) return std::nullopt;
-  return *unit == "km" ? 1000.0 : 1.0;
+  return *unit == "km" ? InputUnit{"km", 1000} : InputUnit{"m", 1};
 }
 
 bool Method(Arguments& args) {
@@ -89,17 +99,19 @@ bool Method(Arguments& args) {
 }
 
 bool CentralBody(Arguments& args) {
-  return AskNumber(args, "--mu-m3-s2",
-                   "Central body GM in m^3/s^2, positive [Earth]",
-                   Range::kPositive, 1, true);
+  return AskNumber(
+      args, "--mu-m3-s2",
+      std::format("GM (mu) in m^3/s^2 [Enter for Earth: {:.9e}]", kEarthMuM3S2),
+      Range::kPositive, 1, true);
 }
 
 bool KeplerInputs(Arguments& args) {
-  auto factor = AngleUnit();
-  if (!factor || !Eccentricity(args) ||
+  auto angle = AngleUnit();
+  if (!angle || !Eccentricity(args) ||
       !AskNumber(args, "--M-rad",
-                 "Mean anomaly, 0 to one turn in selected unit",
-                 Range::kMeanOneTurn, *factor) ||
+                 std::format("Mean anomaly M in {} (0 to {})", angle->symbol,
+                             angle->symbol == "deg" ? "360" : "2*pi"),
+                 Range::kMeanOneTurn, angle->to_si) ||
       !Method(args) ||
       !AskNumber(args, "--x-tol", "Step tolerance in rad, positive [1e-10]",
                  Range::kPositive, 1, true) ||
@@ -119,11 +131,12 @@ bool GeometryInputs(Arguments& args) {
       << "a = semimajor axis, p = semilatus rectum, b = semiminor axis,\n"
          "rp/ra = periapsis/apoapsis radii, T = period, e = eccentricity.\n";
   auto pair = Choose(
-      "Input pair a,e / p,e / rp,ra / T,e / a,p / a,b / rp,e / ra,e [a,e]",
+      "Choose the parameter names first (values follow): a,e / p,e / rp,ra / "
+      "T,e / a,p / a,b / rp,e / ra,e [a,e]",
       pairs, "a,e");
   if (!pair) return false;
-  auto factor = LengthUnit();
-  if (!factor) return false;
+  auto length = LengthUnit();
+  if (!length) return false;
   const auto comma = pair->find(',');
   for (const auto& field : {pair->substr(0, comma), pair->substr(comma + 1)}) {
     if (field == "e") {
@@ -132,31 +145,39 @@ bool GeometryInputs(Arguments& args) {
       if (!AskNumber(args, "--period-s", "Period in seconds, positive",
                      Range::kPositive))
         return false;
-    } else if (!AskNumber(args, "--" + field + "-m",
-                          field + " in selected length unit, positive",
-                          Range::kPositive, *factor))
+    } else if (!AskNumber(
+                   args, "--" + field + "-m",
+                   std::format("{} ({}, positive)", field, length->symbol),
+                   Range::kPositive, length->to_si))
       return false;
   }
-  return CentralBody(args) && AskNumber(args, "--radius-m",
-                                        "Reference radius in selected length "
-                                        "unit, positive [body default]",
-                                        Range::kPositive, *factor, true);
+  if (!CentralBody(args)) return false;
+  const std::string radius_default =
+      std::ranges::find(args, "--mu-m3-s2") == args.end()
+          ? std::format("Enter for Earth: {} {}", kEarthRadiusM / length->to_si,
+                        length->symbol)
+          : "Enter to skip altitudes";
+  return AskNumber(args, "--radius-m",
+                   std::format("Reference radius ({}, positive) [{}]",
+                               length->symbol, radius_default),
+                   Range::kPositive, length->to_si, true);
 }
 
 bool MotionInputs(Arguments& args) {
   auto length = LengthUnit();
   if (!length ||
       !AskNumber(args, "--a-m",
-                 "Semimajor axis in selected length unit, positive",
-                 Range::kPositive, *length) ||
+                 std::format("Semimajor axis a ({}, positive)", length->symbol),
+                 Range::kPositive, length->to_si) ||
       !Eccentricity(args) ||
       !AskNumber(args, "--elapsed-s", "Elapsed time from reference in seconds"))
     return false;
   auto angle = AngleUnit();
   return angle &&
-         AskNumber(args, "--M0-rad",
-                   "Reference mean anomaly in selected angle unit [0]",
-                   Range::kAny, *angle, true) &&
+         AskNumber(
+             args, "--M0-rad",
+             std::format("Reference mean anomaly M0 ({}) [0]", angle->symbol),
+             Range::kAny, angle->to_si, true) &&
          CentralBody(args) && Method(args);
 }
 
@@ -176,16 +197,18 @@ bool AnomalyInputs(Arguments& args) {
   auto angle = AngleUnit();
   if (!angle) return false;
   if (!AskNumber(args, "--value",
-                 *from == "time" ? "Elapsed seconds"
-                                 : "Anomaly in selected angle unit",
-                 Range::kAny, *from == "time" ? 1 : *angle))
+                 *from == "time"
+                     ? "Elapsed seconds"
+                     : std::format("Input anomaly ({})", angle->symbol),
+                 Range::kAny, *from == "time" ? 1 : angle->to_si))
     return false;
   if (*from == "time" || *to == "time")
     return AskNumber(args, "--n-rad-s", "Mean motion in rad/s, positive",
                      Range::kPositive) &&
-           AskNumber(args, "--M0-rad",
-                     "Reference mean anomaly in selected angle unit [0]",
-                     Range::kAny, *angle, true);
+           AskNumber(
+               args, "--M0-rad",
+               std::format("Reference mean anomaly M0 ({}) [0]", angle->symbol),
+               Range::kAny, angle->to_si, true);
   return Eccentricity(args) && (*from != "mean" || Method(args));
 }
 
@@ -214,6 +237,7 @@ void Save(const CommandResult& result, bool history) {
 }
 
 bool ResultActions(const CommandResult& result) {
+  std::cout << "\nResults (SI: m, s, rad)\n";
   WriteReport(std::cout, result, Format::kTxt);
   while (std::cin) {
     Arguments choices{"s", "m", "q"};
@@ -232,22 +256,29 @@ bool ResultActions(const CommandResult& result) {
 }  // namespace
 
 int RunMenu() {
-  std::cout << "Ballistic Framework " << BALLISTIC_VERSION
-            << "\nNumerical methods and two-body orbital mechanics.\n"
-               "Type :back to cancel a prompt. Results use metres, seconds and "
-               "radians.\n";
+  constexpr std::string_view title = "Ballistic Framework " BALLISTIC_VERSION;
+  constexpr std::string_view description =
+      "Numerical methods and two-body orbital mechanics.";
+  constexpr auto width = std::max(title.size(), description.size());
+  const std::string border = "+" + std::string(width + 2, '-') + "+\n";
+  std::cout
+      << border
+      << std::format("| {:<{}} |\n| {:<{}} |\n", title, width, description,
+                     width)
+      << border
+      << "Press Enter for the default in brackets. Type :back to cancel.\n";
   while (std::cin) {
     std::cout << "\n1 Kepler equation\n2 Orbit geometry\n3 Anomaly conversion\n"
                  "4 Orbit motion\n5 Help/About\n0 Exit\n";
-    auto choice = Choose("Operation", {"0", "1", "2", "3", "4", "5"});
+    auto choice = Choose("Operation", {"0", "1", "2", "3", "4", "5", "--help"});
     if (!choice || *choice == "0") break;
-    if (*choice == "5") {
-      std::cout << "Kepler solves M = E - e*sin(E). Geometry derives orbit "
-                   "properties.\n"
-                   "Anomaly conversion changes phase or time. Orbit motion "
-                   "gives radius and speed at a time.\n"
-                   "Use --help for scripted commands. Press Enter to accept a "
-                   "bracketed default.\n";
+    if (*choice == "5" || *choice == "--help") {
+      std::cout
+          << "Kepler solves M = E - e*sin(E). Geometry derives orbit "
+             "properties.\n"
+             "Anomaly conversion changes phase or time. Orbit motion "
+             "gives radius and speed at a time.\n"
+             "At the shell, run ballistic_cli --help for scripted commands.\n";
       continue;
     }
     Arguments args;
