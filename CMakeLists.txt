@@ -20,9 +20,8 @@ target_link_libraries(ballistic_astrodynamics PUBLIC ballistic_numerics)
 
 add_executable(ballistic_cli apps/cli/main.cc)
 target_link_libraries(ballistic_cli PRIVATE ballistic_astrodynamics)
-set(ballistic_version "${PROJECT_VERSION}-dev")
 target_compile_definitions(ballistic_cli PRIVATE
-  BALLISTIC_VERSION="${ballistic_version}"
+  BALLISTIC_VERSION="${PROJECT_VERSION}"
 )
 
 include(CTest)
@@ -48,7 +47,7 @@ if(BUILD_TESTING)
   )
 
   add_test(NAME cli.version COMMAND ballistic_cli)
-  string(REPLACE "." "[.]" version_pattern "${ballistic_version}")
+  string(REPLACE "." "[.]" version_pattern "${PROJECT_VERSION}")
   set_tests_properties(cli.version PROPERTIES
     PASS_REGULAR_EXPRESSION "Ballistic Framework ${version_pattern}"
   )

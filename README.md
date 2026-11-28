@@ -21,7 +21,7 @@ ctest --test-dir build-release --output-on-failure
 .\build-release\ballistic_cli.exe
 ```
 
-В обеих конфигурациях CLI выводит `Ballistic Framework 0.1.0-dev`.
+В обеих конфигурациях CLI выводит `Ballistic Framework 0.1.0`.
 При конфигурации Debug CMake создаёт `build-debug/compile_commands.json`.
 Расширение C/C++ в VS Code берёт из него стандарт языка, пути заголовков
 и определения макросов для каждого исходного файла.
