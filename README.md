@@ -7,6 +7,73 @@
 
 ## Сборка и запуск
 
+### Что требуется для сборки
+
+- Компилятор C++20 и стандартная библиотека с поддержкой `std::format`, `std::filesystem` и числовых `std::from_chars` / `std::to_chars`.
+- CMake 3.20 или новее. CTest поставляется с CMake.
+- Генератор сборки и соответствующий инструмент — Ninja, Make или MSBuild.
+- Git для клонирования репозитория. Исходники также доступны в архиве релиза.
+
+Для GCC используйте версию 13 или новее с соответствующей libstdc++. Для Clang проверьте версию подключённой стандартной библиотеки. Поддержка формата описана в документации [GCC](https://gcc.gnu.org/gcc-13/changes.html#libstdcxx) и [libc++](https://libcxx.llvm.org/Status/Cxx20.html).
+
+### Linux
+
+Установите инструменты средствами своего дистрибутива. Например, в Ubuntu 24.04 доступны следующие пакеты.
+
+~~~sh
+sudo apt update
+sudo apt install g++-13 cmake ninja-build git
+git clone https://github.com/CyberStepan3000/ballistic-framework.git
+cd ballistic-framework
+cmake -S . -B build-release -G Ninja -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
+./build-release/ballistic_cli
+~~~
+
+### macOS
+
+Нужны Xcode Command Line Tools с современным Apple Clang и libc++ с поддержкой указанных возможностей C++20. CMake и Ninja можно установить через Homebrew.
+
+~~~sh
+xcode-select --install
+brew install cmake ninja
+git clone https://github.com/CyberStepan3000/ballistic-framework.git
+cd ballistic-framework
+cmake -S . -B build-release -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
+./build-release/ballistic_cli
+~~~
+
+### Windows
+
+Для MinGW-w64 нужны GCC 13+, CMake, Ninja и Git, доступные в PATH. Команды PowerShell ниже проверены с MSYS2 MinGW-w64. При сборке через Visual Studio установите workload «Desktop development with C++», Windows SDK и CMake. Используйте Developer PowerShell для Visual Studio.
+
+~~~powershell
+git clone https://github.com/CyberStepan3000/ballistic-framework.git
+cd ballistic-framework
+cmake -S . -B build-msvc -G "Visual Studio 17 2022" -A x64
+cmake --build build-msvc --config Release
+ctest --test-dir build-msvc -C Release --output-on-failure
+.\build-msvc\Release\ballistic_cli.exe
+~~~
+
+Проверки проекта выполнены на Windows с GCC 15.2.0. Инструкции Linux, macOS и MSVC требуют проверки на соответствующей системе. Для Debug задайте отдельный каталог и `-DCMAKE_BUILD_TYPE=Debug` с Ninja/Make или `--config Debug` и `-C Debug` с Visual Studio.
+
+### Скачать готовую программу для Windows
+
+В [релизе v0.2.0](https://github.com/CyberStepan3000/ballistic-framework/releases/tag/v0.2.0) доступен [ballistic_cli-v0.2.0-windows-x64.exe](https://github.com/CyberStepan3000/ballistic-framework/releases/download/v0.2.0/ballistic_cli-v0.2.0-windows-x64.exe). Сохраните его в удобный каталог и запустите из PowerShell.
+
+~~~powershell
+.\ballistic_cli-v0.2.0-windows-x64.exe
+.\ballistic_cli-v0.2.0-windows-x64.exe --version
+~~~
+
+Этот EXE собран для Windows x64 со статически подключёнными библиотеками GCC и C++. Для запуска достаточно Windows с её системными библиотеками.
+
+### Проверенные команды MinGW-w64
+
 Изменения версии 0.2.0 описаны в [заметках к выпуску](CHANGELOG.md). Лицензия проекта — [MIT](LICENSE).
 
 Команды проверены из корня проекта в PowerShell на Windows с GCC 15.2.0
