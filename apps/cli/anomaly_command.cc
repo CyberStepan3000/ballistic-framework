@@ -1,5 +1,6 @@
 #include <cmath>
 #include <iostream>
+#include <numbers>
 #include <set>
 #include <stdexcept>
 
@@ -19,11 +20,13 @@ CommandResult RunAnomaly(const Arguments& args) {
                  "  Angular pairs: --e VALUE (radians in/out)\n"
                  "  Time <-> mean: --n-rad-s RATE [--M0-rad ANGLE] (seconds "
                  "and unwrapped radians)\n"
+                 "  True -> time: --e VALUE (--period-s T | --n-rad-s RATE) "
+                 "[--tau-s SECONDS]. Unwrapped true angle selects the turn.\n"
                  "  Mean -> eccentric/true: [--method "
                  "bisection|golden-section|fixed-point|newton]\n";
     return {};
   }
-  std::optional<double> e, value, rate, reference;
+  std::optional<double> e, value, rate, reference, period, tau;
   std::optional<KeplerMethod> method;
   std::string_view from, to;
   std::set<std::string_view> seen;
@@ -46,6 +49,10 @@ CommandResult RunAnomaly(const Arguments& args) {
       value = ParseNumber<double>(flag, input);
     else if (flag == "--n-rad-s")
       rate = ParseNumber<double>(flag, input);
+    else if (flag == "--period-s")
+      period = ParseNumber<double>(flag, input);
+    else if (flag == "--tau-s")
+      tau = ParseNumber<double>(flag, input);
     else if (flag == "--M0-rad")
       reference = ParseNumber<double>(flag, input);
     else
@@ -55,7 +62,24 @@ CommandResult RunAnomaly(const Arguments& args) {
     throw std::invalid_argument(
         "Specify a finite --value in radians or seconds.");
   std::optional<double> converted;
-  if (from == "time" || to == "time") {
+  const bool passage = from == "true" && to == "time";
+  if (!passage && (tau || period))
+    throw std::invalid_argument(
+        "--tau-s and --period-s apply to true -> time.");
+  if (passage) {
+    if (!e || !(*e >= 0 && *e < 1) || rate.has_value() == period.has_value() ||
+        method || reference || !std::isfinite(tau.value_or(0)))
+      throw std::invalid_argument(
+          "True -> time requires --e in [0,1), one of --n-rad-s or --period-s "
+          "and optional finite --tau-s.");
+    const double scale = period ? *period : *rate;
+    if (!std::isfinite(scale) || scale <= 0)
+      throw std::invalid_argument(
+          "Period or mean motion must be positive and finite.");
+    converted = AnomalyConverter::PassageTimeFromTrue(
+        *e, *value, period ? 2 * std::numbers::pi / *period : *rate,
+        tau.value_or(0));
+  } else if (from == "time" || to == "time") {
     if (!(from == "time" && to == "mean") && !(from == "mean" && to == "time"))
       throw std::invalid_argument("Time conversions require mean anomaly.");
     if (e || method || !rate || !std::isfinite(*rate) || *rate <= 0 ||
@@ -101,8 +125,9 @@ CommandResult RunAnomaly(const Arguments& args) {
         << "status=numerical_error Conversion exceeds the numeric range.\n";
     return {.exit_code = 1};
   }
-  const std::string unit =
-      to == "time" ? "elapsed_s" : std::string(to) + "_rad";
+  const std::string unit = passage        ? "passage_time_s"
+                           : to == "time" ? "elapsed_s"
+                                          : std::string(to) + "_rad";
   return {.fields = {{"status", "success"}, {unit, Number(*converted)}}};
 }
 }  // namespace ballistic::cli

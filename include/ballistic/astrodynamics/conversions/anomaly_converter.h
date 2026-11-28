@@ -29,6 +29,12 @@ class AnomalyConverter {
                                                double true_anomaly_rad);
   static std::optional<double> TrueToMean(double eccentricity,
                                           double true_anomaly_rad);
+  // Time in seconds on the same clock as periapsis_time_s. An unwrapped
+  // true anomaly selects the revolution; negative angles precede the epoch.
+  static std::optional<double> PassageTimeFromTrue(double eccentricity,
+                                                   double unwrapped_true_rad,
+                                                   double mean_motion_rad_s,
+                                                   double periapsis_time_s = 0);
   static AnomalyConversionResult MeanToEccentric(
       double eccentricity, double mean_anomaly_rad, kepler::KeplerMethod method,
       const numerics::root_finding::RootOptions& options = {});

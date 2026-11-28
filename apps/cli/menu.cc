@@ -186,7 +186,7 @@ bool AnomalyInputs(Arguments& args) {
                      {"mean", "eccentric", "true", "time"});
   if (!from) return false;
   Arguments targets{"mean", "eccentric", "true"};
-  if (*from == "mean") targets.push_back("time");
+  if (*from == "mean" || *from == "true") targets.push_back("time");
   if (*from == "time") targets = {"mean"};
   std::erase(targets, *from);
   std::string prompt = "Convert to";
@@ -196,12 +196,29 @@ bool AnomalyInputs(Arguments& args) {
   args.insert(args.end(), {"--from", *from, "--to", *to});
   auto angle = AngleUnit();
   if (!angle) return false;
+  const bool passage = *from == "true" && *to == "time";
+  if (passage)
+    std::cout << "Measure the angle from periapsis. Add one full turn for each "
+                 "later passage.\n";
   if (!AskNumber(args, "--value",
                  *from == "time"
                      ? "Elapsed seconds"
                      : std::format("Input anomaly ({})", angle->symbol),
                  Range::kAny, *from == "time" ? 1 : angle->to_si))
     return false;
+  if (passage) {
+    if (!Eccentricity(args)) return false;
+    auto scale = Choose("Use orbital period or mean motion (period/n) [period]",
+                        {"period", "n"}, "period");
+    if (!scale) return false;
+    const bool period = *scale == "period";
+    return AskNumber(args, period ? "--period-s" : "--n-rad-s",
+                     period ? "Orbital period in seconds, positive"
+                            : "Mean motion in rad/s, positive",
+                     Range::kPositive) &&
+           AskNumber(args, "--tau-s", "Time at periapsis in seconds [0]",
+                     Range::kAny, 1, true);
+  }
   if (*from == "time" || *to == "time")
     return AskNumber(args, "--n-rad-s", "Mean motion in rad/s, positive",
                      Range::kPositive) &&

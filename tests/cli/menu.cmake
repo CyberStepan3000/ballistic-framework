@@ -20,6 +20,8 @@ endfunction()
 dialog("" "[+]-+[+]\n[|] Ballistic Framework [^\n]+[|]\n[|] Numerical methods[^\n]+[|]\n[+]-+[+]"
        "1 Kepler equation" "4 Orbit motion")
 dialog("--help\n0\n" "Kepler solves" "At the shell")
+dialog("3\ntrue\ntime\ndeg\n540\n0.6\n\n6000\n10\nq\n"
+       "Time at periapsis" "passage_time_s=9010")
 dialog("2\n1000 0.98\na,e\nkm\n1000\n0,99\n\n\nq\n"
        "Choose the parameter names first" "a [(]km, positive[)]"
        "Enter for Earth: 3[.]986004418e[+]14" "Enter for Earth: 6378[.]137 km"

@@ -111,6 +111,22 @@ std::optional<double> AnomalyConverter::TrueToMean(double e, double angle) {
   return Normalize(MeanFromEccentric(e, eccentric));
 }
 
+std::optional<double> AnomalyConverter::PassageTimeFromTrue(
+    double e, double angle, double rate, double periapsis_time_s) {
+  if (!ValidAngleInput(e, angle) ||
+      !ValidTimeInput(angle, rate, periapsis_time_s))
+    return std::nullopt;
+  double mean = angle;
+  if (e != 0) {
+    const double reduced = std::remainder(angle, kTwoPi);
+    const double eccentric = EccentricFromTrue(e, reduced);
+    mean = (angle - reduced) + MeanFromEccentric(e, eccentric);
+  }
+  const double time = periapsis_time_s + mean / rate;
+  if (!std::isfinite(time)) return std::nullopt;
+  return time;
+}
+
 AnomalyConversionResult AnomalyConverter::MeanToEccentric(
     double e, double angle, kepler::KeplerMethod method,
     const numerics::root_finding::RootOptions& options) {

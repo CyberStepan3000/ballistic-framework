@@ -132,6 +132,26 @@ void CheckTimeConversions() {
         "Avoidable overflow lost a representable result.");
 }
 
+void CheckPassageTimes() {
+  const double nu = std::atan2(0.8, -0.6);  // E = pi/2 for e = 0.6.
+  for (int turn : {-2, 0, 3}) {
+    for (int sign : {-1, 1}) {
+      const double mean = turn * kTwoPi + sign * (kPi / 2 - 0.6);
+      const auto t = AnomalyConverter::PassageTimeFromTrue(
+          0.6, turn * kTwoPi + sign * nu, 0.2, 100);
+      Check(t && std::abs(*t - (100 + mean / 0.2)) < 1e-12,
+            "Incorrect passage epoch or revolution.");
+    }
+  }
+  Check(AnomalyConverter::PassageTimeFromTrue(0.99, 0, 1, 50) == 50 &&
+            AnomalyConverter::PassageTimeFromTrue(0, -5, 0.5) == -10 &&
+            !AnomalyConverter::PassageTimeFromTrue(1, 0, 1) &&
+            !AnomalyConverter::PassageTimeFromTrue(0, 1, 0) &&
+            !AnomalyConverter::PassageTimeFromTrue(
+                0, std::numeric_limits<double>::max(), 0.1),
+        "Invalid passage time at a limit.");
+}
+
 void CheckInvalidInputs() {
   const double inf = std::numeric_limits<double>::infinity();
   const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -171,6 +191,7 @@ int main() {
     CheckAnalyticConversions();
     CheckKeplerConversions();
     CheckTimeConversions();
+    CheckPassageTimes();
     CheckInvalidInputs();
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
