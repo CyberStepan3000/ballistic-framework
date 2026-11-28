@@ -86,6 +86,11 @@ Keep commits focused on a single logical change.
 
 ## Typical build commands
 
+The CLI gets its version from the root CMake project. For a release candidate,
+configure fresh Debug and Release build directories, run the full CTest suite
+in each, and check the built CLI with `--version`. Running it without arguments
+opens the interactive menu.
+
 From the repository root after CMake configuration is implemented:
 
 ```sh
