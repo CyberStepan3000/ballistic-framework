@@ -11,8 +11,15 @@ add_library(ballistic_numerics STATIC
 target_include_directories(ballistic_numerics PUBLIC include)
 target_compile_features(ballistic_numerics PUBLIC cxx_std_20)
 
+add_library(ballistic_astrodynamics STATIC
+  src/astrodynamics/kepler/kepler_equation.cc
+  src/astrodynamics/kepler/kepler_solver.cc
+)
+target_include_directories(ballistic_astrodynamics PUBLIC include)
+target_link_libraries(ballistic_astrodynamics PUBLIC ballistic_numerics)
+
 add_executable(ballistic_cli apps/cli/main.cc)
-target_link_libraries(ballistic_cli PRIVATE ballistic_numerics)
+target_link_libraries(ballistic_cli PRIVATE ballistic_astrodynamics)
 set(ballistic_version "${PROJECT_VERSION}-dev")
 target_compile_definitions(ballistic_cli PRIVATE
   BALLISTIC_VERSION="${ballistic_version}"
@@ -31,6 +38,14 @@ if(BUILD_TESTING)
   add_executable(point_solvers_test tests/numerics/point_solvers_test.cc)
   target_link_libraries(point_solvers_test PRIVATE ballistic_numerics)
   add_test(NAME numerics.point_solvers COMMAND point_solvers_test)
+
+  add_executable(kepler_test tests/astrodynamics/kepler_test.cc)
+  target_link_libraries(kepler_test PRIVATE ballistic_astrodynamics)
+  add_test(NAME astrodynamics.kepler COMMAND kepler_test)
+  add_test(NAME cli.kepler COMMAND "${CMAKE_COMMAND}"
+    "-DCLI=$<TARGET_FILE:ballistic_cli>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/kepler.cmake"
+  )
 
   add_test(NAME cli.version COMMAND ballistic_cli)
   string(REPLACE "." "[.]" version_pattern "${ballistic_version}")

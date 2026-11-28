@@ -1,0 +1,21 @@
+function(check_cli expected_code pattern)
+  execute_process(COMMAND "${CLI}" ${ARGN}
+    RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT code STREQUAL "${expected_code}" OR NOT "${out}${err}" MATCHES "${pattern}")
+    message(FATAL_ERROR "Arguments: ${ARGN}\nExit: ${code}\n${out}${err}")
+  endif()
+endfunction()
+
+check_cli(0 "mean anomaly|Mean anomaly" --help)
+check_cli(0 "Ballistic Framework" --version)
+foreach(method bisection golden-section fixed-point newton)
+  check_cli(0 "status=converged[\r\n]+E_rad=1[.]6409549"
+    kepler --e 0.75 --M-rad 0.8928 --method ${method})
+endforeach()
+check_cli(0 "iteration E_rad abs_residual_rad" kepler --e 0 --M-rad 1 --method newton --history)
+check_cli(1 "status=max_iterations" kepler --e 0.75 --M-rad 0.8928 --method fixed-point --max-iterations 1)
+check_cli(2 "finite eccentricity" kepler --e 1 --M-rad 0 --method bisection)
+check_cli(2 "Unknown method" kepler --e 0 --M-rad 1 --method other)
+check_cli(2 "Specify" kepler --e 0.75 --method newton)
+check_cli(2 "Invalid number" kepler --e 0.75 --M-rad 90deg --method newton)
+check_cli(2 "Tolerances" kepler --e 0.75 --M-rad 0 --method newton --f-tol 0)
