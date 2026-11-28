@@ -12,6 +12,7 @@ target_include_directories(ballistic_numerics PUBLIC include)
 target_compile_features(ballistic_numerics PUBLIC cxx_std_20)
 
 add_library(ballistic_astrodynamics STATIC
+  src/astrodynamics/conversions/anomaly_converter.cc
   src/astrodynamics/elements/orbit.cc
   src/astrodynamics/elements/orbit_builder.cc
   src/astrodynamics/elements/orbit_geometry.cc
@@ -47,6 +48,9 @@ if(BUILD_TESTING)
   add_executable(orbit_geometry_test tests/astrodynamics/orbit_geometry_test.cc)
   target_link_libraries(orbit_geometry_test PRIVATE ballistic_astrodynamics)
   add_test(NAME astrodynamics.orbit_geometry COMMAND orbit_geometry_test)
+  add_executable(anomaly_converter_test tests/astrodynamics/anomaly_converter_test.cc)
+  target_link_libraries(anomaly_converter_test PRIVATE ballistic_astrodynamics)
+  add_test(NAME astrodynamics.anomaly_converter COMMAND anomaly_converter_test)
   add_test(NAME cli.orbit_geometry COMMAND "${CMAKE_COMMAND}"
     "-DCLI=$<TARGET_FILE:ballistic_cli>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/orbit_geometry.cmake"

@@ -55,8 +55,20 @@ The project follows a simplified Git Flow branching strategy.
 - Run relevant tests before proposing a commit.
 - Report modified files, test results, and unresolved issues after completing a task.
 
-The owner explicitly authorizes local commits after each completed task.
-Commit the tested changes on the approved working branch. The owner handles all pushes.
+The owner authorizes the following workflow for feature milestones requested
+from ROADMAP.md:
+
+1. Start each milestone on its designated feature branch from local `develop`.
+2. After the relevant checks pass, make a local Conventional Commit and push
+   the feature branch to `origin`.
+3. Switch to local `develop` and integrate the pushed branch with
+   `git merge --ff-only`. If fast-forward is unavailable, report the divergence
+   for review.
+4. Stop for the milestone review. Start the next requested milestone in its
+   designated feature branch from the updated local `develop`.
+
+Pushing other branches, creating release tags, and publishing releases require
+separate authorization.
 
 ### Commit conventions
 
