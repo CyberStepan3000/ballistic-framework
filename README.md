@@ -5,6 +5,10 @@
 четырьмя численными методами. Команда `orbit-geometry` вычисляет геометрию
 орбиты, а `orbit-motion` — радиус и скорость в заданный момент.
 
+[HTML-справочник v0.2.1 на GitHub Pages](https://cyberstepan3000.github.io/ballistic-framework/docs/)
+содержит описание алгоритмов, иллюстрации и примеры C++ и CLI.
+[Локальную копию](docs/index.html) можно открыть в браузере.
+
 ## Сборка и запуск
 
 ### Что требуется для сборки
@@ -74,7 +78,7 @@ ctest --test-dir build-msvc -C Release --output-on-failure
 
 ### Проверенные команды MinGW-w64
 
-Изменения версии 0.2.0 описаны в [заметках к выпуску](CHANGELOG.md). Лицензия проекта — [MIT](LICENSE).
+Изменения версий описаны в [заметках к выпуску](CHANGELOG.md). Лицензия проекта — [MIT](LICENSE).
 
 Команды проверены из корня проекта в PowerShell на Windows с GCC 15.2.0
 (MSYS2 MinGW-w64), CMake и CTest 4.1.1, Ninja 1.13.1.
@@ -172,7 +176,7 @@ TXT использует подписанные поля. CSV, TSV и DAT сод
 
 Результат равен 0,7 рад с округлением. Названия углов в команде — `mean`,
 `eccentric`, `true`. Для пары углов укажите `--e`, входной угол и результат
-измеряются в радианах. См. [формулы и пример C++](docs/mathematics/astrodynamics/anomaly_conversions.md).
+измеряются в радианах. См. [формулы и пример C++](docs/index.html#notes-anomalies).
 
 ## Геометрия орбиты
 
@@ -187,7 +191,7 @@ TXT использует подписанные поля. CSV, TSV и DAT сод
 задаются в метрах, период — в секундах. `--mu-m3-s2` задаёт другое
 центральное тело. Для него высоты доступны при явном `--radius-m`.
 По умолчанию используется Земля. `--radius-m` также позволяет изменить
-её опорный радиус. См. [формулы и примеры](docs/mathematics/astrodynamics/orbit_geometry.md).
+её опорный радиус. См. [формулы и примеры](docs/index.html#notes-geometry).
 
 ## Радиус и скорость в заданный момент
 
@@ -202,7 +206,7 @@ TXT использует подписанные поля. CSV, TSV и DAT сод
 в другой точке, задайте среднюю аномалию этой точки через `--M0-rad`.
 По умолчанию она равна нулю, а гравитационный параметр соответствует Земле.
 Все параметры перечислены в `orbit-motion --help`.
-[Вывод формул и круговой случай](docs/mathematics/astrodynamics/orbit_motion.md).
+[Вывод формул и круговой случай](docs/index.html#notes-motion).
 
 ## Уравнение Кеплера
 
@@ -228,7 +232,7 @@ CLI выводит `status=converged` и `E_rad=1.6409549213641932`.
 
 Список команд выводит `ballistic_cli --help`, параметры решателя — `ballistic_cli kepler --help`. Вывод формул,
 результаты четырёх методов и ограничения описаны в
-[документации по уравнению Кеплера](docs/mathematics/astrodynamics/kepler_equation.md).
+[документации по уравнению Кеплера](docs/index.html#notes-kepler).
 
 ## Интервальные методы этапа 0.1-B
 
@@ -238,8 +242,8 @@ CLI выводит `status=converged` и `E_rad=1.6409549213641932`.
 сужений можно включить через `record_history`.
 
 Вывод формул, примеры вызова и результаты на известных корнях приведены
-на страницах [бисекции](docs/mathematics/root_finding/bisection.md)
-и [золотого сечения](docs/mathematics/root_finding/golden_section.md).
+в разделах [бисекции](docs/index.html#notes-bisection)
+и [золотого сечения](docs/index.html#notes-golden-section).
 
 ## Методы с начальным приближением этапа 0.1-C
 
@@ -247,8 +251,8 @@ CLI выводит `status=converged` и `E_rad=1.6409549213641932`.
 приближений дополнительно требуется отображение `iteration_function`,
 методу Ньютона — `first_derivative`. В истории видны фактическое изменение
 аргумента и невязка в новой точке. Примеры кода и разбор сходимости приведены
-на страницах [последовательных приближений](docs/mathematics/root_finding/fixed_point.md)
-и [метода Ньютона](docs/mathematics/root_finding/newton.md).
+в разделах [последовательных приближений](docs/index.html#notes-fixed-point)
+и [метода Ньютона](docs/index.html#notes-newton).
 
 ## Файлы этапа 0.1-A
 
